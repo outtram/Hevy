@@ -1,0 +1,17 @@
+name = "hevy-workout-analyzer"
+type = "webpack"
+workers_dev = true
+compatibility_date = "2024-01-01"
+
+[site]
+bucket = "."
+entry-point = "."
+
+[env.production]
+name = "hevy-workout-analyzer"
+route = ""
+
+# Set this via CLI: wrangler secret put HEVY_API_KEY
+# Or in Cloudflare dashboard
+[vars]
+# HEVY_API_KEY will be set as a secret

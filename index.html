@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hevy Workout Analyzer</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+        h2 {
+            font-size: 18px;
+            margin: 20px 0 12px 0;
+            color: #00d4ff;
+            border-bottom: 1px solid #00d4ff33;
+            padding-bottom: 8px;
+        }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .recommendation {
+            background: linear-gradient(135deg, #00d4ff22, #00ff8822);
+            border: 2px solid #00d4ff;
+        }
+        .recommendation h3 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+        .score {
+            display: inline-block;
+            background: #00d4ff;
+            color: #1a1a2e;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .muscles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0;
+        }
+        .muscle-tag {
+            background: rgba(255,255,255,0.1);
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+        .muscle-tag.ready { background: #00ff8844; color: #00ff88; }
+        .muscle-tag.almost { background: #ffaa0044; color: #ffaa00; }
+        .muscle-tag.resting { background: #ff444444; color: #ff4444; }
+        .reason {
+            font-size: 14px;
+            color: #aaa;
+            margin: 4px 0;
+        }
+        .recent-workout {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .recent-workout:last-child { border-bottom: none; }
+        .workout-title { font-weight: 600; }
+        .workout-date { color: #888; font-size: 14px; }
+        .recovery-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+        .recovery-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+        .recovery-fill.ready { background: #00ff88; }
+        .recovery-fill.almost { background: #ffaa00; }
+        .recovery-fill.resting { background: #ff4444; }
+        .refresh-btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            background: #00d4ff;
+            color: #1a1a2e;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        .error {
+            text-align: center;
+            padding: 40px;
+            color: #ff4444;
+        }
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .spinner {
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <h1>🏋️ Hevy Workout Analyzer</h1>
+
+    <div id="app">
+        <div class="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 20px; color: #888;">Loading your workout data...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'YOUR_API_KEY_HERE'; // Replace with your API key
+        const BASE_URL = 'https://api.hevyapp.com/v1';
+
+        const MUSCLE_GROUPS = {
+            'bench press': ['chest', 'triceps', 'shoulders'],
+            'chest press': ['chest', 'triceps', 'shoulders'],
+            'chest fly': ['chest'],
+            'incline bench': ['chest', 'shoulders', 'triceps'],
+            'incline press': ['chest', 'shoulders', 'triceps'],
+            'decline bench': ['chest', 'triceps'],
+            'push up': ['chest', 'triceps', 'shoulders'],
+            'dip': ['chest', 'triceps'],
+            'pec': ['chest'],
+            'pull up': ['back', 'biceps'],
+            'chin up': ['back', 'biceps'],
+            'lat pulldown': ['back', 'biceps'],
+            'row': ['back', 'biceps'],
+            'deadlift': ['back', 'legs', 'glutes'],
+            'face pull': ['back', 'shoulders'],
+            'shrug': ['back', 'traps'],
+            'shoulder press': ['shoulders', 'triceps'],
+            'overhead press': ['shoulders', 'triceps'],
+            'lateral raise': ['shoulders'],
+            'front raise': ['shoulders'],
+            'rear delt': ['shoulders', 'back'],
+            'bicep curl': ['biceps'],
+            'hammer curl': ['biceps', 'forearms'],
+            'tricep': ['triceps'],
+            'squat': ['quads', 'glutes'],
+            'leg press': ['quads', 'glutes'],
+            'leg extension': ['quads'],
+            'lunge': ['quads', 'glutes'],
+            'leg curl': ['hamstrings'],
+            'romanian deadlift': ['hamstrings', 'glutes', 'back'],
+            'hip thrust': ['glutes'],
+            'calf raise': ['calves'],
+            'plank': ['core'],
+            'crunch': ['core'],
+            'ab': ['core']
+        };
+
+        const RECOVERY_HOURS = {
+            'chest': 48, 'back': 48, 'shoulders': 48,
+            'biceps': 48, 'triceps': 48, 'quads': 72,
+            'hamstrings': 72, 'glutes': 72, 'calves': 48,
+            'core': 24, 'cardio': 24
+        };
+
+        function getMuscleGroups(exerciseName) {
+            const lower = exerciseName.toLowerCase();
+            for (const [keyword, muscles] of Object.entries(MUSCLE_GROUPS)) {
+                if (lower.includes(keyword)) {
+                    return muscles;
+                }
+            }
+            return [];
+        }
+
+        async function fetchWorkouts() {
+            const allWorkouts = [];
+            let page = 1;
+
+            while (allWorkouts.length < 50) {
+                try {
+                    const response = await fetch(`${BASE_URL}/workouts?page=${page}&pageSize=10`, {
+                        headers: {
+                            'api-key': API_KEY,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    if (!response.ok) break;
+
+                    const data = await response.json();
+                    const workouts = data.workouts || [];
+
+                    if (workouts.length === 0) break;
+
+                    allWorkouts.push(...workouts);
+                    page++;
+                } catch (error) {
+                    console.error('Error fetching workouts:', error);
+                    break;
+                }
+            }
+
+            return allWorkouts.slice(0, 50);
+        }
+
+        async function fetchRoutines() {
+            try {
+                const response = await fetch(`${BASE_URL}/routines`, {
+                    headers: {
+                        'api-key': API_KEY,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (!response.ok) throw new Error('Failed to fetch routines');
+
+                const data = await response.json();
+                return data.routines || [];
+            } catch (error) {
+                console.error('Error fetching routines:', error);
+                return [];
+            }
+        }
+
+        function analyzeWorkouts(workouts) {
+            const muscleHistory = {};
+            const recentWorkouts = [];
+
+            workouts.forEach(workout => {
+                const date = new Date(workout.created_at);
+                const hoursAgo = (Date.now() - date.getTime()) / (1000 * 60 * 60);
+                const daysAgo = Math.floor(hoursAgo / 24);
+
+                const workoutMuscles = new Set();
+                workout.exercises.forEach(ex => {
+                    const muscles = getMuscleGroups(ex.title);
+                    muscles.forEach(m => workoutMuscles.add(m));
+                });
+
+                workoutMuscles.forEach(muscle => {
+                    if (!muscleHistory[muscle]) muscleHistory[muscle] = [];
+                    muscleHistory[muscle].push({ hoursAgo, daysAgo, title: workout.title });
+                });
+
+                recentWorkouts.push({
+                    title: workout.title,
+                    date,
+                    daysAgo,
+                    muscles: Array.from(workoutMuscles)
+                });
+            });
+
+            // Calculate recovery status
+            const recoveryStatus = {};
+            Object.entries(muscleHistory).forEach(([muscle, history]) => {
+                history.sort((a, b) => a.hoursAgo - b.hoursAgo);
+                const last = history[0];
+                const recoveryNeeded = RECOVERY_HOURS[muscle] || 48;
+                const recoveryPercent = Math.min(100, (last.hoursAgo / recoveryNeeded) * 100);
+
+                recoveryStatus[muscle] = {
+                    hoursAgo: last.hoursAgo,
+                    daysAgo: last.daysAgo,
+                    recoveryPercent,
+                    isRecovered: last.hoursAgo >= recoveryNeeded,
+                    lastWorkout: last.title
+                };
+            });
+
+            recentWorkouts.sort((a, b) => a.daysAgo - b.daysAgo);
+
+            return { recentWorkouts: recentWorkouts.slice(0, 10), recoveryStatus };
+        }
+
+        function analyzeRoutines(routines, analysis) {
+            const scored = routines.map(routine => {
+                const muscles = new Set();
+                routine.exercises.forEach(ex => {
+                    getMuscleGroups(ex.title).forEach(m => muscles.add(m));
+                });
+
+                const muscleArray = Array.from(muscles);
+                if (muscleArray.length === 0) return null;
+
+                let score = 0;
+                const reasons = [];
+
+                // Recovery score
+                let totalRecovery = 0;
+                muscleArray.forEach(muscle => {
+                    const status = analysis.recoveryStatus[muscle];
+                    totalRecovery += status ? status.recoveryPercent : 100;
+                });
+                const avgRecovery = totalRecovery / muscleArray.length;
+                score += avgRecovery * 0.5;
+
+                if (avgRecovery >= 100) reasons.push('Muscles fully recovered');
+                else if (avgRecovery >= 75) reasons.push(`Muscles ${avgRecovery.toFixed(0)}% recovered`);
+                else reasons.push(`Only ${avgRecovery.toFixed(0)}% recovered`);
+
+                // Last done
+                const lastDone = analysis.recentWorkouts.find(w => w.title === routine.title);
+                const daysAgo = lastDone ? lastDone.daysAgo : 999;
+
+                if (daysAgo >= 7) {
+                    score += 20;
+                    reasons.push(daysAgo === 999 ? 'Never done' : `Last done ${daysAgo} days ago`);
+                } else if (daysAgo >= 3) {
+                    score += 10;
+                    reasons.push(`Last done ${daysAgo} days ago`);
+                }
+
+                return {
+                    title: routine.title,
+                    muscles: muscleArray,
+                    score,
+                    reasons
+                };
+            }).filter(r => r !== null);
+
+            scored.sort((a, b) => b.score - a.score);
+            return scored;
+        }
+
+        function render(recommendations, recovery, recent) {
+            const app = document.getElementById('app');
+
+            let html = '';
+
+            if (recommendations.length > 0) {
+                const top = recommendations[0];
+                html += `
+                    <h2>📅 Today's Recommendation</h2>
+                    <div class="card recommendation">
+                        <h3>${top.title}</h3>
+                        <span class="score">Score: ${Math.round(top.score)}</span>
+                        <div class="muscles">
+                            ${top.muscles.sort().map(m => `<span class="muscle-tag">${m}</span>`).join('')}
+                        </div>
+                        ${top.reasons.map(r => `<p class="reason">${r}</p>`).join('')}
+                    </div>
+                `;
+
+                if (recommendations.length > 1) {
+                    html += `<p style="color: #888; margin: 10px 0;">Tomorrow: <strong>${recommendations[1].title}</strong></p>`;
+                }
+            }
+
+            html += '<h2>💪 Muscle Recovery</h2>';
+            Object.entries(recovery).sort().forEach(([muscle, status]) => {
+                const pct = status.recoveryPercent;
+                const statusClass = pct >= 100 ? 'ready' : pct >= 75 ? 'almost' : 'resting';
+                const statusText = pct >= 100 ? 'Ready' : pct >= 75 ? 'Almost' : 'Resting';
+
+                html += `
+                    <div class="card" style="padding: 12px 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>${muscle.charAt(0).toUpperCase() + muscle.slice(1)}</span>
+                            <span class="muscle-tag ${statusClass}">${statusText}</span>
+                        </div>
+                        <div class="recovery-bar">
+                            <div class="recovery-fill ${statusClass}" style="width: ${Math.min(pct, 100)}%"></div>
+                        </div>
+                        <p style="font-size: 12px; color: #666; margin-top: 6px;">
+                            Last: ${status.daysAgo}d ago
+                        </p>
+                    </div>
+                `;
+            });
+
+            html += '<h2>📊 Recent Workouts</h2><div class="card">';
+            recent.slice(0, 5).forEach(workout => {
+                const dateStr = workout.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                html += `
+                    <div class="recent-workout">
+                        <div>
+                            <div class="workout-title">${workout.title}</div>
+                            <div class="workout-date">${dateStr}</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-size: 14px; color: #00d4ff;">${workout.daysAgo}d ago</div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            html += `
+                <button class="refresh-btn" onclick="location.reload()">🔄 Refresh</button>
+                <p style="text-align: center; color: #444; margin-top: 20px; font-size: 12px;">
+                    Updated: ${new Date().toLocaleString()}
+                </p>
+            `;
+
+            app.innerHTML = html;
+        }
+
+        async function init() {
+            try {
+                const [workouts, routines] = await Promise.all([
+                    fetchWorkouts(),
+                    fetchRoutines()
+                ]);
+
+                if (!workouts || workouts.length === 0) {
+                    document.getElementById('app').innerHTML = `
+                        <div class="error">
+                            <p>❌ Failed to fetch data from Hevy API</p>
+                            <p>Check your API key in the HTML file</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const analysis = analyzeWorkouts(workouts);
+                const recommendations = analyzeRoutines(routines, analysis);
+
+                render(recommendations, analysis.recoveryStatus, analysis.recentWorkouts);
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('app').innerHTML = `
+                    <div class="error">
+                        <p>❌ Error loading data</p>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

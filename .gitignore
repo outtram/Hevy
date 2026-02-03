@@ -41,4 +41,6 @@ secrets.txt
 # Data files
 *.csv
 *.json
+!vercel.json
+!wrangler.toml
 data/
