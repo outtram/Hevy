@@ -43,4 +43,5 @@ secrets.txt
 *.json
 !vercel.json
 !wrangler.toml
+!.mcp.json
 data/

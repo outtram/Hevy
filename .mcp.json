@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "hevy-mcp": {
+      "command": "npx",
+      "args": ["-y", "hevy-mcp"],
+      "env": {
+        "HEVY_API_KEY": "394e6674-32e8-4955-925e-19189d01d0e3"
+      }
+    }
+  }
+}
